@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>헥스워드 | HEXWARD</title>
+<meta name="description" content="오르타-7의 전초기지를 지켜라. 무기와 오브를 조합하고 15분에 나타나는 최종 모함을 격추하세요. PC 브라우저에서 바로 플레이할 수 있습니다.">
+<meta name="theme-color" content="#050e1d">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="license" href="licenses.txt">
+<style>
+* {box-sizing:border-box}
+html,body,canvas,#boot {width:100%;height:100%;margin:0;overflow:hidden}
+body {color:#e6f7ff;background:#03060f;font:15px "Malgun Gothic",sans-serif}
+canvas {display:block;outline:none}
+#boot {position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 48%,#0a3041 0%,#071627 33%,#030812 76%)}
+section {width:min(370px,85vw);text-align:center}
+img {width:76px;filter:drop-shadow(0 0 18px #23f5df42)}
+h1 {font:900 38px/1 Arial,sans-serif;letter-spacing:.09em;margin:18px auto 8px}
+h1 b {color:#56ffe7}
+small {color:#87a7c4;font:12px monospace;letter-spacing:.18em}
+progress {display:block;height:4px;width:100%;margin:39px auto 12px;appearance:none;border:0;background:#19354a;accent-color:#56ffe7}
+progress::-webkit-progress-bar {background:#19354a}
+progress::-webkit-progress-value {background:#56ffe7;box-shadow:0 0 12px #56ffe7aa}
+progress::-moz-progress-bar {background:#56ffe7}
+#status {display:flex;gap:20px;justify-content:space-between;align-items:baseline}
+#value {font:16px monospace;color:#56ffe7}
+button {background:#56ffe7;color:#061827;border:0;padding:12px 28px;font:inherit;font-weight:bold;cursor:pointer;border-radius:4px;margin:16px}
+[hidden] {display:none}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="헥스워드 게임. Enter로 방어 시작, G로 전투 도감, 스페이스바로 일시 정지"></canvas>
+<div id="boot">
+  <section>
+    <img src="icon.svg" alt="">
+    <h1>HEX<b>WARD</b></h1>
+    <small>ORTA-7 &nbsp; / &nbsp; OUTPOST 03</small>
+    <progress id="meter" max="100" value="0"></progress>
+    <div id="status" role="status"><span id="message">게임을 불러오는 중입니다</span><span id="value">0%</span></div>
+    <button id="retry" type="button" hidden>다시 시도</button>
+    <noscript>게임을 실행하려면 브라우저에서 JavaScript를 허용하세요.</noscript>
+  </section>
+</div>
+<script src="index.js"></script>
+<script>
+'use strict';
+const boot = document.getElementById('boot');
+const meter = document.getElementById('meter');
+const message = document.getElementById('message');
+const value = document.getElementById('value');
+const retry = document.getElementById('retry');
+const canvas = document.getElementById('canvas');
+retry.onclick = () => location.reload();
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+let failed = false;
+function failure(reason) {
+  if (!boot.isConnected || failed) return;
+  failed = true;
+  console.error(reason);
+  message.textContent = '게임을 열 수 없습니다. 인터넷 연결과 브라우저의 WebGL 2 지원을 확인해 주세요.';
+  meter.hidden = value.hidden = true;
+  retry.hidden = false;
+}
+const timeout = setTimeout(() => failure('Game startup timed out'), 120000);
+window.hexWardReady = () => {
+  clearTimeout(timeout);
+  boot.remove();
+  canvas.focus({preventScroll:true});
+};
+async function launch() {
+  if (typeof WebAssembly === 'undefined' || Engine.getMissingFeatures({threads:false}).length)
+    throw Error('This browser requires WebGL 2 and WebAssembly');
+  const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":245840,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+  const engine = new Engine(config);
+  await engine.startGame({canvas, onProgress(current, total) {
+    if (!total || failed) return;
+    const n = Math.min(100,Math.floor(current*100/total));
+    meter.value = Math.max(meter.value,n);
+    value.textContent = meter.value+'%';
+    if (meter.value === 100) message.textContent = '전초기지를 준비하고 있습니다';
+  }});
+}
+launch().catch(failure);
+</script>
+</body>
+</html>
+
